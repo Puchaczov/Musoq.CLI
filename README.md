@@ -1,152 +1,177 @@
 # Musoq CLI installation
 
 This repository contains the supported installation and removal scripts for the Musoq CLI.
-The scripts select a GitHub release for the requested platform, verify its published SHA-256
-digest, and replace the system installation only after verification succeeds.
-
-For command behavior, configuration, automation contracts, MCP resources, and tool REST
-endpoints, use the [Musoq CLI user manual](https://puchaczov.github.io/Musoq.Website/manual/latest/).
-The installed executable also includes the same manual:
-
-```text
-musoq manual
-musoq manual list
-musoq manual show first-query
-musoq manual commands --path run
-```
+When installing a new version, the installer downloads a platform archive from
+[GitHub Releases](https://github.com/Puchaczov/Musoq.CLI/releases), verifies the asset's
+published SHA-256 digest, and then replaces the system installation.
 
 ## Supported installation targets
 
-- Windows with PowerShell
-- Linux with a POSIX-compatible shell
-- Intel macOS with a POSIX-compatible shell
+| Platform | Release archive |
+| --- | --- |
+| Windows x64 | `Musoq-win-x64.zip` |
+| Linux x64 (glibc, including WSL) | `Musoq-linux-x64.zip` |
+| Linux ARM64 (glibc) | `Musoq-linux-arm64.zip` |
+| Alpine Linux x64 | `Musoq-alpine-x64.zip` |
 
-The installer writes the executable to a system-owned installation directory. Musoq
-configuration, plugins, scripts, tools, caches, and state remain per-user.
+The selected release must include the archive for your platform.
 
 ## Install on Windows
 
-Run PowerShell as Administrator, then install the latest stable release:
+Run 64-bit Windows PowerShell 5.1 or PowerShell 7 as Administrator to install the latest stable release.
 
 ```powershell
-irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/install.ps1 | iex
+$installer = irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/install.ps1
+& ([scriptblock]::Create($installer))
 ```
 
-To select a prerelease channel, download the script before passing parameters:
+Download the script before passing a prerelease channel.
 
 ```powershell
 $installer = irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/install.ps1
 & ([scriptblock]::Create($installer)) -Channel alpha
 ```
 
-To install an exact published version:
+To install an exact version, enter its release tag when prompted.
 
 ```powershell
-$installer = irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/install.ps1
-& ([scriptblock]::Create($installer)) -Version 0.40.0-alpha.1
+$version = Read-Host 'Published Musoq release version'
+if ($version) {
+    $installer = irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/install.ps1
+    & ([scriptblock]::Create($installer)) -Version $version
+}
 ```
 
-## Install on Linux or Intel macOS
+## Install on Linux
 
-Install the latest stable release:
+The scripts require Bash, `curl`, `jq`, `unzip`, `pgrep`, a SHA-256 tool (`sha256sum` or `shasum`),
+and CA certificates. Use `sudo` for the package, install, and removal commands. In a root shell,
+omit `sudo`.
+
+On Ubuntu or Debian, install the prerequisites with APT.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/bash/install.sh | sudo bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl jq procps unzip
 ```
 
-Select an exact prerelease channel:
+On Alpine, use `apk`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/bash/install.sh | sudo bash -s -- --channel alpha
+sudo apk add --no-cache bash ca-certificates curl jq unzip
 ```
 
-Install an exact published version:
+From the root of a checkout of this repository, install the latest stable release.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/bash/install.sh | sudo bash -s -- --version 0.40.0-alpha.1
+sudo bash scripts/bash/install.sh
 ```
 
-`wget` may be used instead of `curl`:
+Select a prerelease channel.
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/bash/install.sh | sudo bash
+sudo bash scripts/bash/install.sh --channel alpha
+```
+
+To install an exact version, enter its release tag when prompted.
+
+```bash
+if read -r -p 'Published Musoq release version: ' version && [[ -n "$version" ]]; then
+    sudo bash scripts/bash/install.sh --version "$version"
+fi
 ```
 
 ## Versions and channels
 
-The default selection is the latest stable release. Supported named channels are `stable`,
-`alpha`, `beta`, and `rc`. Each channel is an exact track: selecting `alpha` does not select a
-beta, release candidate, or stable release. Other valid semantic-version prereleases may be
-selected with an exact version.
+The default selection is GitHub's latest stable release. Supported channels are `stable`, `alpha`,
+`beta`, and `rc`. A prerelease channel selects the highest published version in that track.
 
 Version and channel selectors are mutually exclusive. Changing channels may intentionally
-install a numerically older release. Rerun the installer with the same selection to update
+install a numerically older release. Rerun the installer with the same channel to update
 within that track.
 
 ## Verify an installation
 
-Run these commands from a new terminal:
+On Linux, create the local application-data directory as the user who will run Musoq. The server
+uses this directory for settings and logs. This step matters on fresh WSL and container accounts.
+
+```bash
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}"
+```
+
+From a new terminal, check the installed version, execute a query, and run diagnostics.
 
 ```text
 musoq --version
-musoq manual show install-musoq-cli --no-pager
+musoq run 'SELECT 1 AS Value FROM system.dual()' --hint sql --format json
 musoq doctor
 ```
 
-The version must match the requested release or selected channel. If the command is not found,
-open a new terminal so it receives the updated system path, then inspect the installer error
-output before repeating the installation.
+The version should match the selected release, and the query should return a JSON array with one
+object, `{"Value":1}`.
+
+## Read the bundled manual
+
+The CLI archive includes the manual for that release, covering commands, configuration, MCP
+resources, and tool REST endpoints.
+
+```text
+musoq manual
+musoq manual list
+musoq manual commands --path run
+```
+
+Pass a topic from the list to `musoq manual show` to read it.
 
 ## Integrity behavior
 
-The installer requires a valid SHA-256 digest for the exact platform asset selected from the
-GitHub release. It rejects a missing, malformed, or mismatched digest. A failed download or
-verification does not replace the current executable.
+The installer requires a SHA-256 digest for the exact platform asset selected from the GitHub
+release. It rejects missing, malformed, or mismatched digests. A failed download or verification
+preserves the current installation.
 
-The shell installer uses system installation paths and does not edit shell profile files. The
-PowerShell installer manages only the system path entry required for the installed executable.
+On Linux, the installer writes to `/opt/Musoq` and creates the `musoq` and `Musoq` symlinks in
+`/usr/local/bin`. On Windows, it writes to `%ProgramFiles%\Musoq` and adds that directory to the
+machine `PATH`.
 
 ## Remove the Musoq CLI
 
-On Windows, run PowerShell as Administrator:
+On Windows, run PowerShell as Administrator.
 
 ```powershell
-irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/remove.ps1 | iex
+$remover = irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/remove.ps1
+& ([scriptblock]::Create($remover))
 ```
 
-On Linux or Intel macOS:
+On Linux, run the remover from the root of the checkout.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/bash/remove.sh | sudo bash
+sudo bash scripts/bash/remove.sh
 ```
 
 Normal removal deletes the system installation and managed path or symlink entries. It preserves
-per-user configuration and data. Use purge only when those files should also be removed:
+per-user configuration and data.
+
+On Windows, `-Purge` also deletes `%APPDATA%\Musoq` and `%USERPROFILE%\.musoq`.
 
 ```powershell
 $remover = irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/remove.ps1
 & ([scriptblock]::Create($remover)) -Purge
 ```
 
+On Linux, `--purge` also deletes the invoking user's `~/.musoq` and `~/.config/musoq` directories,
+plus any legacy data at `/usr/share/Musoq`.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/bash/remove.sh | sudo bash -s -- --purge
+sudo bash scripts/bash/remove.sh --purge
 ```
-
-Purge is destructive. Review the per-user locations reported by the remover before using it.
-
-## Manual artifacts
-
-Musoq CLI releases may include `Musoq-CLI-Manual-<version>.zip` and its `.sha256` file. The
-archive contains the combined Markdown manual, individual chapters, a machine-readable index,
-the exact CLI command schema, the supported tool REST schema, and the MCP resource contract.
-Check the archive digest before distributing or caching it separately from the release.
 
 ## Test installer changes
 
-Run the test suites that apply to the changed scripts:
+Run the test suites that apply to the changed scripts from the repository root.
 
 ```powershell
-Invoke-Pester ./tests/powershell/Installer.Tests.ps1, ./tests/powershell/Remover.Tests.ps1
+.\tests\powershell\Installer.Tests.ps1
+.\tests\powershell\Remover.Tests.ps1
 ```
 
 ```bash
@@ -154,8 +179,8 @@ bash tests/bash/installer-tests.sh
 bash tests/bash/remover-tests.sh
 ```
 
-The fixtures under `tests/fixtures/` provide deterministic release metadata for selection and
-integrity tests. Installer tests must not replace an actual system installation.
+The tests use fixture data and temporary directories for release selection, integrity, and
+installation and removal checks.
 
 ## License
 

@@ -539,7 +539,9 @@ replace_installation() {
     return 1
   fi
 
-  [[ -n "$backup_container" ]] && rm -rf -- "$backup_container"
+  if [[ -n "$backup_container" ]]; then
+    rm -rf -- "$backup_container"
+  fi
 }
 
 install_release() (

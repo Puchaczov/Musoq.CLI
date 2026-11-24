@@ -108,8 +108,12 @@ assert_succeeds "managed symlinks pass preflight" preflight_managed_symlinks
 INSTALL_DIR="$test_root/transaction/Musoq"
 MUSOQ_EXE="$INSTALL_DIR/Musoq"
 managed_symlink_paths() { printf '%s\n' "$test_root/transaction-bin/Musoq" "$test_root/transaction-bin/musoq"; }
-mkdir -p "$INSTALL_DIR" "$test_root/transaction-bin" "$test_root/prepared-success"
-printf 'old' > "$INSTALL_DIR/Musoq"
+mkdir -p "$test_root/transaction" "$test_root/transaction-bin" "$test_root/prepared-first"
+printf 'first' > "$test_root/prepared-first/Musoq"
+assert_succeeds "first installation succeeds without a backup" replace_installation "$test_root/prepared-first"
+assert_equal "first" "$(<"$INSTALL_DIR/Musoq")" "first installation activates the prepared tree"
+
+mkdir -p "$test_root/prepared-success"
 printf 'new' > "$test_root/prepared-success/Musoq"
 assert_succeeds "prepared install replaces existing tree" replace_installation "$test_root/prepared-success"
 assert_equal "new" "$(<"$INSTALL_DIR/Musoq")" "replacement activates the prepared tree"
