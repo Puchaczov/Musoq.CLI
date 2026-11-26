@@ -1,0 +1,139 @@
+name: Package and publish Musoq to npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact published Musoq.CLI release tag
+        required: true
+        type: string
+      publish:
+        description: Publish the validated tarballs to npm
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: musoq-npm-release
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.3
+      - name: Pack the exact public release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node npm/pack.mjs "$RELEASE_VERSION" .artifacts/npm
+      - name: Read all five manifests
+        run: node npm/smoke.mjs .artifacts/npm --static
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: npm-tarballs
+          path: |
+            .artifacts/npm/*.tgz
+            .artifacts/npm/receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  test:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            runner: windows-latest
+          - target: ubuntu-x64
+            runner: ubuntu-24.04
+          - target: alpine-x64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-tarballs
+          path: .artifacts/npm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: matrix.target != 'alpine-x64'
+        with:
+          node-version: 24.22.3
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        if: matrix.target == 'windows-x64'
+        with:
+          python-version: '3.13'
+      - name: Test the packed npm installation
+        if: matrix.target != 'alpine-x64'
+        run: node npm/smoke.mjs .artifacts/npm
+      - name: Test the packed npm installation on Alpine
+        if: matrix.target == 'alpine-x64'
+        run: |
+          docker run --rm -v "$PWD:/source:ro" node:24.22.3-alpine3.24 sh -ec '
+            apk add --no-cache python3 icu-libs krb5-libs libintl tzdata
+            node /source/npm/smoke.mjs /source/.artifacts/npm
+          '
+
+  publish:
+    needs: test
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'Puchaczov/Musoq.CLI'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.3
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-tarballs
+          path: .artifacts/npm
+      - name: Publish the tested tarballs with npm Trusted Publishing
+        run: node npm/publish.mjs "$RELEASE_VERSION" .artifacts/npm --publish
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: npm-publication
+          path: .artifacts/npm/publication.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 1
+
+  verify-public:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-tarballs
+          path: .artifacts/npm
+      - name: Verify installation from the public registry
+        run: node npm/smoke.mjs .artifacts/npm --public

@@ -1,0 +1,9 @@
+{
+  "name": "musoq-distribution",
+  "private": true,
+  "scripts": {
+    "pack:release": "node pack.mjs",
+    "publish:release": "node publish.mjs",
+    "smoke": "node smoke.mjs"
+  }
+}
