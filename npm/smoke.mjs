@@ -8,12 +8,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { npmCommand } from './npm-command.mjs';
 import { platforms } from './platforms.mjs';
-import { hashFile, tagFor } from './release.mjs';
+import { hashFile, launcherName, tagFor } from './release.mjs';
 
 async function packageFiles(directory, receipt) {
     const { version, tag, packages } = receipt;
     assert.equal(tag, tagFor(version));
-    assert.deepEqual(packages.map(({ name }) => name), [...platforms.map(({ name }) => name), 'musoq']);
+    assert.deepEqual(packages.map(({ name }) => name), [...platforms.map(({ name }) => name), launcherName]);
     const records = new Map();
     for (const entry of packages) {
         const file = join(directory, entry.filename);
@@ -105,7 +105,7 @@ async function runtime(records, version, tag, publicInstall) {
         const [npmExecutable, npmArgs] = npmCommand();
         const script = fileURLToPath(new URL('smoke_runtime.py', import.meta.url));
         const python = process.platform === 'win32' ? 'python' : 'python3';
-        const child = spawn(python, [script, version, scratch, process.execPath, npmExecutable, ...npmArgs], {
+        const child = spawn(python, [script, launcherName, version, scratch, process.execPath, npmExecutable, ...npmArgs], {
             cwd: scratch, env, stdio: 'inherit',
         });
         const exitCode = await new Promise((resolve, reject) => {

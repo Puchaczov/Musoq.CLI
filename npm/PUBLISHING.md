@@ -28,8 +28,8 @@ The Linux ARM64 archive is checked statically.
 1. Run **Package and publish Musoq to npm** with the release version and
    publishing disabled. Retain the `npm-tarballs` artifact from the successful
    run locally before the one-day hosted retention expires.
-2. Confirm access to the npm `@musoq` scope and the availability of the `musoq`
-   package name. Sign in with the maintainer account using npm's 2FA flow.
+2. Confirm access to the npm `@musoq` scope and the availability of the
+   `@musoq/cli` launcher. Sign in with the maintainer account using npm's 2FA flow.
 3. In an approved publication session, publish the retained tarballs with
    `node npm/publish.mjs 0.40.1 <package-directory> --publish`. The command
    checks every package before publishing. It verifies each platform package

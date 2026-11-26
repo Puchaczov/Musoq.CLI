@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { platforms } from './platforms.mjs';
-import { hashFile, registry, repository, request, tagFor } from './release.mjs';
+import { hashFile, launcherName, registry, repository, request, tagFor } from './release.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
@@ -84,7 +84,7 @@ async function packPlatform(release, platform, stage, out) {
     await mkdir(native, { recursive: true });
     archive('extract', archivePath, native, os);
     await writeFile(join(directory, 'README.md'),
-        `# ${name}\n\nMusoq CLI ${release.tag_name} for ${[os, cpu, libc].filter(Boolean).join('/')}. Install \`musoq\` to use this package.\n`);
+        `# ${name}\n\nMusoq CLI ${release.tag_name} for ${[os, cpu, libc].filter(Boolean).join('/')}. Install \`${launcherName}\` to use this package.\n`);
     const packed = await pack(directory, out, {
         name, version: release.tag_name, description: `Musoq CLI native files for ${name}`,
         os: [os], cpu: [cpu], ...(libc && { libc: [libc] }), files: ['native/'],
@@ -104,7 +104,7 @@ async function packLauncher(version, stage, out) {
     await copyFile(join(here, '..', 'LICENSE'), join(directory, 'LICENSE'));
     await chmod(join(directory, 'musoq.mjs'), 0o755);
     return pack(directory, out, {
-        name: 'musoq', version, description: 'Run Musoq SQL queries from the command line',
+        name: launcherName, version, description: 'Run Musoq SQL queries from the command line',
         bin: { musoq: 'musoq.mjs' }, files: ['musoq.mjs', 'platforms.mjs'],
         engines: { node: '>=22.14.0', npm: '>=11' },
         optionalDependencies: Object.fromEntries(platforms.map(({ name }) => [name, version])),

@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { npmCommand } from './npm-command.mjs';
 import { platforms } from './platforms.mjs';
-import { compareVersions, hashFile, registry, repository, request, tagFor } from './release.mjs';
+import { compareVersions, hashFile, launcherName, registry, repository, request, tagFor } from './release.mjs';
 
 async function checkArchive(directory, version, entry, expected) {
     const filename = `${expected.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
@@ -68,7 +68,7 @@ async function main() {
     const directory = resolve(folder);
     const tag = tagFor(version);
     const receipt = JSON.parse(await readFile(join(directory, 'receipt.json'), 'utf8'));
-    const names = [...platforms.map(({ name }) => name), 'musoq'];
+    const names = [...platforms.map(({ name }) => name), launcherName];
     if (receipt.version !== version || receipt.tag !== tag || receipt.packages.length !== names.length
         || receipt.release !== `https://github.com/${repository}/releases/tag/${version}`) {
         throw new Error(`Receipt does not identify the complete release ${version}`);

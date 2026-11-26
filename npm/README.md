@@ -5,12 +5,12 @@ Musoq is a SQL command-line tool for querying files and other data sources.
 Use Node.js 22.14 or newer and npm 11.
 
 ```sh
-npm install -g musoq
+npm install -g @musoq/cli
 musoq --version
 musoq --help
 ```
 
-To remove the installed program, run `npm uninstall -g musoq`. Musoq stores its
+To remove the installed program, run `npm uninstall -g @musoq/cli`. Musoq stores its
 per-user settings, datasources, and caches separately.
 
 The npm packages support Windows x64, Linux x64 (glibc), Alpine x64 (musl), and

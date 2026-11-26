@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 
 export const repository = 'Puchaczov/Musoq.CLI';
 export const registry = 'https://registry.npmjs.org';
+export const launcherName = '@musoq/cli';
 const versionPattern = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const numeric = /^[0-9]+$/;
 

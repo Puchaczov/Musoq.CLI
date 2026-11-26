@@ -158,15 +158,15 @@ def assert_server(launcher, shim, native, scratch, version):
     print("Query, failure exit status, and foreground Ctrl+C passed", flush=True)
 
 
-def main(version, scratch, node, *npm):
+def main(package_name, version, scratch, node, *npm):
     scratch = Path(scratch)
     prefix = Path(os.environ["npm_config_prefix"])
-    spec = f"musoq@{version}"
+    spec = f"{package_name}@{version}"
     assert_version(command([*npm, "exec", "--yes", "--", spec, "--version"]), version)
     print("npx passed", flush=True)
     command([*npm, "install", "--global", spec])
     node_modules = prefix / ("node_modules" if os.name == "nt" else "lib/node_modules")
-    installed = node_modules / "musoq" / "musoq.mjs"
+    installed = node_modules / package_name / "musoq.mjs"
     launcher = [node, str(installed)]
     shim = [str(prefix / "bin/musoq")]
     if os.name == "nt":
@@ -196,7 +196,7 @@ console.log(require('node:path').join(require('node:path').dirname(manifest), 'n
     launcher_only.mkdir()
     for name in ("musoq.mjs", "platforms.mjs", "package.json"):
         shutil.copyfile(installed.with_name(name), launcher_only / name)
-    command([*npm, "uninstall", "--global", "musoq"])
+    command([*npm, "uninstall", "--global", package_name])
     if installed.exists() or native.exists():
         raise ValueError("npm uninstall left Musoq package files installed")
     omitted = command([node, str(launcher_only / "musoq.mjs"), "--version"], check=False)
