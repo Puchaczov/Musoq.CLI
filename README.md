@@ -1,6 +1,10 @@
 # Musoq CLI installation
 
-This repository contains the supported installation and removal scripts for the Musoq CLI.
+This repository distributes release archives that bundle the Musoq core engine with
+**Musoq.Server & CLI**. The server and CLI source code is still private. The core engine
+is open source and maintained in the [Musoq repository](https://github.com/Puchaczov/Musoq).
+
+This repository also contains the supported installation and removal scripts for the Musoq CLI.
 When installing a new version, the installer downloads a platform archive from
 [GitHub Releases](https://github.com/Puchaczov/Musoq.CLI/releases), verifies the asset's
 published SHA-256 digest, and then replaces the system installation.
