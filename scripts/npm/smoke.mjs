@@ -125,7 +125,7 @@ async function runtime(records, version, tag, publicInstall) {
 async function main() {
     const [folder, mode, ...extra] = process.argv.slice(2);
     if (!folder || extra.length || ![undefined, '--static', '--public'].includes(mode)) {
-        throw new Error('Usage: node npm/smoke.mjs <package-directory> [--static|--public]');
+        throw new Error('Usage: node scripts/npm/smoke.mjs <package-directory> [--static|--public]');
     }
     const directory = resolve(folder);
     const receipt = JSON.parse(await readFile(join(directory, 'receipt.json'), 'utf8'));

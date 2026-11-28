@@ -13,9 +13,9 @@ On Linux with Node.js 24.22.3, its bundled npm, and Python 3.11 or later, run
 from the repository root:
 
 ```sh
-node npm/pack.mjs 0.40.1 .artifacts/npm-0.40.1
-node npm/smoke.mjs .artifacts/npm-0.40.1
-node npm/publish.mjs 0.40.1 .artifacts/npm-0.40.1
+node scripts/npm/pack.mjs 0.40.1 .artifacts/npm-0.40.1
+node scripts/npm/smoke.mjs .artifacts/npm-0.40.1
+node scripts/npm/publish.mjs 0.40.1 .artifacts/npm-0.40.1
 ```
 
 The final command checks npm availability, tarball integrity, and channel
@@ -31,10 +31,10 @@ The Linux ARM64 archive is checked statically.
 2. Confirm access to the npm `@musoq` scope and the availability of the
    `@musoq/cli` launcher. Sign in with the maintainer account using npm's 2FA flow.
 3. In an approved publication session, publish the retained tarballs with
-   `node npm/publish.mjs 0.40.1 <package-directory> --publish`. The command
+   `node scripts/npm/publish.mjs 0.40.1 <package-directory> --publish`. The command
    checks every package before publishing. It verifies each platform package
    on npm and then publishes the launcher.
-4. Run `node npm/smoke.mjs <package-directory> --public` against the public npm
+4. Run `node scripts/npm/smoke.mjs <package-directory> --public` against the public npm
    registry and confirm the documented installation commands.
 
 ## Later releases

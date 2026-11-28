@@ -56,7 +56,7 @@ async function pack(directory, out, metadata) {
     await writeFile(join(directory, 'package.json'), json({
         ...metadata,
         license: 'MIT',
-        repository: { type: 'git', url: `git+https://github.com/${repository}.git`, directory: 'npm' },
+        repository: { type: 'git', url: `git+https://github.com/${repository}.git`, directory: 'scripts/npm' },
         homepage: `https://github.com/${repository}`,
         publishConfig: { access: 'public', registry },
     }));
@@ -101,7 +101,7 @@ async function packLauncher(version, stage, out) {
     for (const filename of ['musoq.mjs', 'platforms.mjs', 'README.md']) {
         await copyFile(join(here, filename), join(directory, filename));
     }
-    await copyFile(join(here, '..', 'LICENSE'), join(directory, 'LICENSE'));
+    await copyFile(join(here, '..', '..', 'LICENSE'), join(directory, 'LICENSE'));
     await chmod(join(directory, 'musoq.mjs'), 0o755);
     return pack(directory, out, {
         name: launcherName, version, description: 'Run Musoq SQL queries from the command line',
@@ -114,7 +114,7 @@ async function packLauncher(version, stage, out) {
 async function main() {
     const [version, destination, ...extra] = process.argv.slice(2);
     if (!version || extra.length || process.platform !== 'linux') {
-        throw new Error('Usage on Linux: node npm/pack.mjs <release-version> [output-directory]');
+        throw new Error('Usage on Linux: node scripts/npm/pack.mjs <release-version> [output-directory]');
     }
     const tag = tagFor(version);
     const release = await releaseFor(version);

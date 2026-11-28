@@ -62,7 +62,7 @@ async function waitForRegistry(entry, version, tag) {
 async function main() {
     const [version, folder, mode, ...extra] = process.argv.slice(2);
     if (!version || !folder || extra.length || (mode !== undefined && mode !== '--publish')) {
-        throw new Error('Usage: node npm/publish.mjs <version> <package-directory> [--publish]');
+        throw new Error('Usage: node scripts/npm/publish.mjs <version> <package-directory> [--publish]');
     }
 
     const directory = resolve(folder);

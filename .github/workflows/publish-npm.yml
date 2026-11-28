@@ -32,9 +32,9 @@ jobs:
       - name: Pack the exact public release
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node npm/pack.mjs "$RELEASE_VERSION" .artifacts/npm
+        run: node scripts/npm/pack.mjs "$RELEASE_VERSION" .artifacts/npm
       - name: Read all five manifests
-        run: node npm/smoke.mjs .artifacts/npm --static
+        run: node scripts/npm/smoke.mjs .artifacts/npm --static
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: npm-tarballs
@@ -75,13 +75,13 @@ jobs:
           python-version: '3.13'
       - name: Test the packed npm installation
         if: matrix.target != 'alpine-x64'
-        run: node npm/smoke.mjs .artifacts/npm
+        run: node scripts/npm/smoke.mjs .artifacts/npm
       - name: Test the packed npm installation on Alpine
         if: matrix.target == 'alpine-x64'
         run: |
           docker run --rm -v "$PWD:/source:ro" node:24.22.3-alpine3.24 sh -ec '
             apk add --no-cache python3 icu-libs krb5-libs libintl tzdata
-            node /source/npm/smoke.mjs /source/.artifacts/npm
+            node /source/scripts/npm/smoke.mjs /source/.artifacts/npm
           '
 
   publish:
@@ -108,7 +108,7 @@ jobs:
           name: npm-tarballs
           path: .artifacts/npm
       - name: Publish the tested tarballs with npm Trusted Publishing
-        run: node npm/publish.mjs "$RELEASE_VERSION" .artifacts/npm --publish
+        run: node scripts/npm/publish.mjs "$RELEASE_VERSION" .artifacts/npm --publish
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -136,4 +136,4 @@ jobs:
           name: npm-tarballs
           path: .artifacts/npm
       - name: Verify installation from the public registry
-        run: node npm/smoke.mjs .artifacts/npm --public
+        run: node scripts/npm/smoke.mjs .artifacts/npm --public
