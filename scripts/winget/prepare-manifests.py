@@ -62,11 +62,22 @@ def main():
         "defaultLocale": {
             "PackageLocale": "en-US",
             "Publisher": "Puchaczov",
+            "PublisherUrl": "https://github.com/Puchaczov",
+            "PublisherSupportUrl": f"{project_url}/issues",
             "PackageName": "Musoq",
             "PackageUrl": project_url,
+            "PrivacyUrl": f"{project_url}/blob/main/PRIVACY.md",
             "License": "MIT",
             "LicenseUrl": f"{project_url}/blob/main/LICENSE",
             "ShortDescription": "Query files and other data sources with SQL from the command line.",
+            "Description": (
+                "Musoq runs SQL queries against files and other data sources using an embedded "
+                "server intended for local use. Query history and diagnostic files can contain "
+                "SQL text. Optional plugins may require extra software, credentials or network "
+                "access. Model integrations can send selected content to external services."
+            ),
+            "Moniker": "musoq",
+            "Tags": ["cli", "data-analysis", "database", "query", "sql"],
             "ReleaseNotesUrl": f"{project_url}/releases/tag/{version}",
         },
         "installer": {
