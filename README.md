@@ -4,6 +4,16 @@ This repository distributes release archives that bundle the Musoq core engine w
 **Musoq.Server & CLI**. The server and CLI source code is still private. The core engine
 is open source and maintained in the [Musoq repository](https://github.com/Puchaczov/Musoq).
 
+Musoq runs SQL against files and other data sources using an embedded local
+server. Keep the server on localhost. Optional plugins may require additional
+software, credentials or network access. Review the services a plugin or
+model uses before giving it access to private data.
+
+**Queries can remain on disk.** The [privacy policy](PRIVACY.md) explains
+query history, failure records, logs, external services and how to remove
+local data. For help, [open an issue](https://github.com/Puchaczov/Musoq.CLI/issues)
+with a synthetic example.
+
 This repository also contains the supported installation and removal scripts for the Musoq CLI.
 When installing a new version, the installer downloads a platform archive from
 [GitHub Releases](https://github.com/Puchaczov/Musoq.CLI/releases), verifies the asset's
@@ -137,7 +147,39 @@ On Linux, the installer writes to `/opt/Musoq` and creates the `musoq` and `Muso
 `/usr/local/bin`. On Windows, it writes to `%ProgramFiles%\Musoq` and adds that directory to the
 machine `PATH`.
 
+## Manage history, diagnostics and caches
+
+These commands describe the next CLI build. In **0.40.1 and 0.40.5**,
+`set log-path` can report success while history continues in the original CSV.
+Check the [privacy policy](PRIVACY.md) before sharing queries or logs.
+
+```powershell
+musoq set query-log-path ./history.csv
+musoq set diagnostic-log-path ./diagnostics
+musoq quit --wait 20
+musoq cache list
+musoq cache purge all --dry-run --format json
+```
+
+Relative paths start in the working directory. For an installation-scoped
+instance, choose paths inside its state directory. History changes apply to
+subsequent operations. Diagnostics change at the next server start. Use
+`musoq clear query-log-path` or `musoq clear diagnostic-log-path` to restore
+defaults. The old `set log-path` and `clear log-path` commands control history.
+Changing a destination leaves the previous files in place.
+
+Review the estimate before running `musoq cache purge all`. To narrow cleanup,
+replace `all` with `compiled-queries`, `datasources`, `registry` or `documentation`.
+Use `--force` to skip confirmation and `--progress` to follow the operation.
+Queries may recompile. Removing downloads or registry files can interrupt
+offline installs. Cache cleanup preserves installed providers, local imports,
+settings, history, diagnostic logs, failure archives, watches and investigations.
+
 ## Remove the Musoq CLI
+
+The scripts below remove script-managed installations. For a portable
+WinGet installation, use `winget uninstall --id Puchaczov.Musoq --exact`.
+Uninstalling the program can leave settings, history and workspaces behind.
 
 On Windows, run PowerShell as Administrator.
 
@@ -156,6 +198,12 @@ Normal removal deletes the system installation and managed path or symlink entri
 per-user configuration and data.
 
 On Windows, `-Purge` also deletes `%APPDATA%\Musoq` and `%USERPROFILE%\.musoq`.
+The updated script in this checkout also removes recognized settings, logs
+and cache files under `%LOCALAPPDATA%\Musoq` and verified legacy artifacts in
+`%TEMP%\Server`. The downloaded script below follows the published main branch.
+Check for retained files, especially custom paths and other instances. Review the
+[data removal instructions](PRIVACY.md#how-to-find-and-remove-local-records)
+before using purge, particularly if you share data across installations.
 
 ```powershell
 $remover = irm https://raw.githubusercontent.com/Puchaczov/Musoq.CLI/refs/heads/main/scripts/powershell/remove.ps1
