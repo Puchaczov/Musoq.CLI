@@ -79,8 +79,13 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual(locale["PrivacyUrl"], f"{PROJECT}/blob/main/PRIVACY.md")
                 self.assertEqual(locale["PublisherSupportUrl"], f"{PROJECT}/issues")
                 self.assertEqual(locale["ReleaseNotesUrl"], f"{PROJECT}/releases/tag/{version}")
-                self.assertIn("local", locale["Description"])
-                self.assertIn("SQL text", locale["Description"])
+                self.assertIn("files, logs, Git repositories, APIs", locale["ShortDescription"])
+                self.assertIn("SQL query engine", locale["Description"])
+                self.assertIn("join different sources", locale["Description"])
+                self.assertIn("custom text and binary formats", locale["Description"])
+                self.assertNotIn("database", locale["Tags"])
+                expected_tags = {"files", "data-exploration", "sql", "binary-parsing", "log-analysis", "text-processing"}
+                self.assertTrue(expected_tags <= set(locale["Tags"]))
                 installer = manifests["installer"]
                 self.assertEqual(installer["NestedInstallerType"], "portable")
                 self.assertEqual(installer["Installers"][0]["InstallerSha256"], self.sha.upper())

@@ -69,15 +69,30 @@ def main():
             "PrivacyUrl": f"{project_url}/blob/main/PRIVACY.md",
             "License": "MIT",
             "LicenseUrl": f"{project_url}/blob/main/LICENSE",
-            "ShortDescription": "Query files and other data sources with SQL from the command line.",
+            "ShortDescription": "Query files, logs, Git repositories, APIs and system resources using SQL.",
             "Description": (
-                "Musoq runs SQL queries against files and other data sources using an embedded "
-                "server intended for local use. Query history and diagnostic files can contain "
-                "SQL text. Optional plugins may require extra software, credentials or network "
-                "access. Model integrations can send selected content to external services."
+                "Musoq is a SQL query engine for files, logs, Git repositories, APIs and "
+                "operating system resources. Query data directly where it lives and join "
+                "different sources without importing them into a database first. "
+                "Describe custom text and binary formats directly in SQL and query their "
+                "contents using automatically generated parsers. Extend Musoq with "
+                "additional data source plugins and custom functions."
             ),
             "Moniker": "musoq",
-            "Tags": ["cli", "data-analysis", "database", "query", "sql"],
+            "Tags": [
+                "binary-parsing",
+                "cli",
+                "command-line",
+                "data-analysis",
+                "data-exploration",
+                "data-processing",
+                "developer-tools",
+                "files",
+                "log-analysis",
+                "query",
+                "sql",
+                "text-processing",
+            ],
             "ReleaseNotesUrl": f"{project_url}/releases/tag/{version}",
         },
         "installer": {
