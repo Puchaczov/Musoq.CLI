@@ -66,4 +66,22 @@ else
   assert_equal true "$([[ -e "$LEGACY_DATA_DIRECTORY" ]] && echo true || echo false)" "legacy Linux data is not touched on macOS"
 fi
 
+if [[ "$(uname -s)" == Linux ]]; then
+  mkdir -p "$test_root/process"
+  cp "$(command -v sleep)" "$test_root/process/Musoq.Host"
+  "$test_root/process/Musoq.Host" 10 &
+  child=$!
+  MUSOQ_EXE="$test_root/other/Musoq"
+  if musoq_is_running; then kill "$child"; exit 1; fi
+  MUSOQ_EXE="$test_root/process/Musoq"
+  found=false
+  for attempt in 1 2 3 4 5; do
+    if musoq_is_running; then found=true; break; fi
+    sleep 0.05
+  done
+  kill "$child"
+  wait "$child" || true
+  assert_equal true "$found" "detached companion detected without launcher"
+fi
+
 echo "PASS: $tests Bash remover assertions"

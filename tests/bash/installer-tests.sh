@@ -148,6 +148,16 @@ install_managed_symlinks() { return 1; }
 assert_fails "failed post-swap action restores previous tree" replace_installation "$test_root/prepared-failure"
 assert_equal "old-again" "$(<"$INSTALL_DIR/Musoq")" "failed replacement restores previous tree"
 
+mkdir -p "$test_root/blocked"
+mv() {
+  if [[ "$2" == */previous ]]; then return 1; fi
+  command mv "$@"
+}
+assert_fails "rollback blocked" replace_installation "$test_root/blocked"
+unset -f mv
+backup=$(find "$test_root/transaction" -path '*/previous/Musoq' -print -quit)
+assert_equal "old-again" "$(<"$backup")" "failed restore preserves backup"
+
 github_get() {
   case "$1" in
     */releases/latest) jq -c 'map(select(.tag_name == "1.2.0"))[0]' <<< "$fixtures" ;;
@@ -161,5 +171,23 @@ assert_equal "1.3.0-alpha.10" "$(jq -r .tag_name <<< "$(fetch_release_for_channe
 assert_equal "1.3.0-alpha.10" "$(jq -r .tag_name <<< "$(fetch_release_by_version 1.3.0-alpha.10)")" "exact tag resolution"
 
 assert_equal "0.40.0-alpha.1" "$(extract_installed_version 'Musoq 0.40.0-alpha.1')" "complete installed version is parsed"
+
+if [[ "$(uname -s)" == Linux ]]; then
+  mkdir -p "$test_root/process"
+  cp "$(command -v sleep)" "$test_root/process/Musoq.Host"
+  "$test_root/process/Musoq.Host" 10 &
+  child=$!
+  MUSOQ_EXE="$test_root/other/Musoq"
+  if musoq_is_running; then kill "$child"; exit 1; fi
+  MUSOQ_EXE="$test_root/process/Musoq"
+  found=false
+  for attempt in 1 2 3 4 5; do
+    if musoq_is_running; then found=true; break; fi
+    sleep 0.05
+  done
+  kill "$child"
+  wait "$child" || true
+  assert_equal true "$found" "detached companion detected without launcher"
+fi
 
 echo "PASS: $tests Bash installer assertions"

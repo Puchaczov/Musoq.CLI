@@ -35,27 +35,37 @@ parse_arguments() {
 }
 
 musoq_is_running() {
-  local operating_system pid executable
+  local operating_system link
   operating_system=$(uname -s)
   if [[ "$operating_system" == Linux ]]; then
-    while IFS= read -r pid; do
-      [[ -L "/proc/$pid/exe" ]] || continue
-      executable=$(readlink -f "/proc/$pid/exe") || continue
-      [[ "$executable" == "$MUSOQ_EXE" ]] && return 0
-    done < <(pgrep -x Musoq 2>/dev/null || true)
+    for link in /proc/[0-9]*/exe; do
+      [[ -L "$link" && "$link" -ef "$MUSOQ_EXE" ]] && return 0
+      [[ -L "$link" && "$link" -ef "$MUSOQ_EXE.Host" ]] && return 0
+    done
     return 1
   fi
 
-  pgrep -f "^${MUSOQ_EXE}([[:space:]]|$)" >/dev/null 2>&1
+  pgrep -f "^${MUSOQ_EXE}([.]Host)?([[:space:]]|$)" >/dev/null 2>&1
 }
 
 stop_musoq() {
-  [[ -x "$MUSOQ_EXE" ]] || return 0
+  musoq_is_running || return 0
 
   echo "Stopping running Musoq instance if it exists..."
-  "$MUSOQ_EXE" quit >/dev/null 2>&1 || true
-
-  local deadline=$((SECONDS + 20))
+  local deadline=$((SECONDS + 20)) request
+  if [[ -x "$MUSOQ_EXE" ]]; then
+    "$MUSOQ_EXE" quit </dev/null >/dev/null 2>&1 &
+    request=$!
+    while kill -0 "$request" 2>/dev/null; do
+      if (( SECONDS >= deadline )); then
+        kill "$request" 2>/dev/null || true
+        fail "Musoq quit timed out."
+        return 1
+      fi
+      sleep 0.1
+    done
+    wait "$request" || true
+  fi
   while musoq_is_running; do
     if (( SECONDS >= deadline )); then
       fail "Musoq did not stop within 20 seconds."

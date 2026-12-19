@@ -331,24 +331,36 @@ function Test-IsAdministrator {
     return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+function Test-MusoqRunning {
+    param([string]$Path)
+
+    $paths = @((Join-Path $Path 'Musoq.exe'), (Join-Path $Path 'Musoq.Host.exe'))
+    foreach ($process in @(Get-Process -Name Musoq,Musoq.Host -ErrorAction SilentlyContinue)) {
+        if ($paths -contains $process.Path) { return $true }
+        if (!$process.Path -and !$process.HasExited) { throw "Cannot verify Musoq process $($process.Id)." }
+    }
+    return $false
+}
+
 function Stop-Musoq {
     param([Parameter(Mandatory)][string]$Path)
 
+    if (!(Test-MusoqRunning $Path)) { return }
     $executablePath = Join-Path $Path 'Musoq.exe'
-    if (-not (Test-Path -LiteralPath $executablePath -PathType Leaf)) { return }
-
-    Write-Host 'Stopping running Musoq instance if it exists...'
-    & $executablePath quit 2>$null
+    Write-Host 'Stopping running Musoq instance...'
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
-    do {
-        $matchingProcesses = @()
-        foreach ($process in @(Get-Process -Name Musoq -ErrorAction SilentlyContinue)) {
-            try {
-                if ($process.Path -ceq $executablePath) { $matchingProcesses += $process }
+    if (Test-Path -LiteralPath $executablePath -PathType Leaf) {
+        $request = Start-Process -FilePath $executablePath -ArgumentList 'quit' -WindowStyle Hidden -PassThru -ErrorAction Stop
+        try {
+            if (!$request.WaitForExit(20000)) {
+                $request.Kill()
+                throw 'Musoq quit timed out.'
             }
-            catch { }
         }
-        if ($matchingProcesses.Count -eq 0) { return }
+        finally { $request.Dispose() }
+    }
+    do {
+        if (!(Test-MusoqRunning $Path)) { return }
         Start-Sleep -Seconds 1
     } while ([DateTime]::UtcNow -lt $deadline)
 
@@ -397,7 +409,7 @@ function Invoke-InstallDirectoryTransaction {
     $backupDirectory = $null
     $movedExisting = $false
     $movedPrepared = $false
-    $succeeded = $false
+    $retainBackup = $false
     try {
         if (Test-Path -LiteralPath $InstallDirectory) {
             $backupContainer = New-InstallerStagingDirectory $installParent
@@ -409,29 +421,32 @@ function Invoke-InstallDirectoryTransaction {
         Move-Item -LiteralPath $PreparedDirectory -Destination $InstallDirectory -ErrorAction Stop
         $movedPrepared = $true
         if ($PostInstallAction) { & $PostInstallAction }
-        $succeeded = $true
     }
     catch {
         $failure = $_
         if ($RollbackPostInstallAction) {
             try { & $RollbackPostInstallAction } catch { }
         }
-        if ($movedPrepared -and (Test-Path -LiteralPath $InstallDirectory)) {
-            Remove-Item -LiteralPath $InstallDirectory -Recurse -Force -ErrorAction Stop
+        try {
+            if ($movedPrepared -and (Test-Path -LiteralPath $InstallDirectory)) {
+                Remove-Item -LiteralPath $InstallDirectory -Recurse -Force -ErrorAction Stop
+            }
+            if ($movedExisting) {
+                Move-Item -LiteralPath $backupDirectory -Destination $InstallDirectory -ErrorAction Stop
+            }
         }
-        if ($movedExisting -and (Test-Path -LiteralPath $backupDirectory)) {
-            Move-Item -LiteralPath $backupDirectory -Destination $InstallDirectory -ErrorAction Stop
+        catch {
+            $retainBackup = $movedExisting
+            if ($retainBackup) {
+                Throw-InstallerError "Rollback failed. Restore $backupDirectory to $InstallDirectory. $_"
+            }
+            throw
         }
         throw $failure
     }
     finally {
-        if ($backupContainer -and (Test-Path -LiteralPath $backupContainer)) {
-            if ($succeeded) {
-                Remove-Item -LiteralPath $backupContainer -Recurse -Force -ErrorAction Stop
-            }
-            else {
-                Remove-Item -LiteralPath $backupContainer -Recurse -Force -ErrorAction SilentlyContinue
-            }
+        if (!$retainBackup -and $backupContainer -and (Test-Path -LiteralPath $backupContainer)) {
+            Remove-Item -LiteralPath $backupContainer -Recurse -Force -ErrorAction Stop
         }
     }
 }

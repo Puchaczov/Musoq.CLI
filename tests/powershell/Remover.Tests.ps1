@@ -114,4 +114,13 @@ Assert-Equal $false ($removerSource -match '\bRead-Host\b') 'remover does not pa
 Assert-Equal $false ($removerSource -match '(?m)^\s*exit(?:\s|$)') 'remover does not exit the caller shell'
 Assert-Throws { Throw-RemoverError 'test error' } 'remover errors are throwable'
 
+& {
+    function Get-Process {
+        param($Name)
+        if ($Name -contains 'Musoq.Host') { [pscustomobject]@{ Path = 'C:\Owned\Musoq.Host.exe' } }
+    }
+    Assert-Equal $true (Test-MusoqRunning 'C:\owned') 'companion detected without launcher'
+    Assert-Equal $false (Test-MusoqRunning 'C:\other') 'unrelated installation ignored'
+}
+
 Write-Host "PASS: $($script:Tests) PowerShell remover assertions"

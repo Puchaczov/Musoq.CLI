@@ -98,6 +98,19 @@ try {
     } 'post-install failure rolls back install directory'
     Assert-Equal $true $script:RollbackActionWasCalled 'rollback action is called'
     Assert-Equal 'old-again' ([IO.File]::ReadAllText((Join-Path $installDirectory 'Musoq.exe'))) 'failed transaction restores previous install'
+    New-Item -ItemType Directory -Path $failingPreparedDirectory | Out-Null
+    & {
+        function Move-Item {
+            param($LiteralPath, $Destination)
+            if ((Split-Path $LiteralPath -Leaf) -eq 'previous') { throw 'blocked restore' }
+            Microsoft.PowerShell.Management\Move-Item -LiteralPath $LiteralPath -Destination $Destination
+        }
+        Assert-Throws {
+            Invoke-InstallDirectoryTransaction $failingPreparedDirectory $installDirectory { throw 'post-install failure' }
+        } 'restore failure reported'
+    }
+    $backup = Get-ChildItem -LiteralPath $transactionParent -Recurse -Filter Musoq.exe -Force
+    Assert-Equal 'old-again' ([IO.File]::ReadAllText($backup.FullName)) 'failed restore preserves backup'
 }
 finally { Remove-Item $transactionParent -Recurse -Force -ErrorAction SilentlyContinue }
 
@@ -120,5 +133,14 @@ function Invoke-GitHubApi([string]$Uri) {
 Assert-Equal '1.2.0' (Get-ReleaseByChannel stable).tag_name 'stable API resolution'
 Assert-Equal '1.3.0-alpha.10' (Get-ReleaseByChannel alpha).tag_name 'paginated channel resolution'
 Assert-Equal '1.3.0-alpha.10' (Get-ReleaseByVersion '1.3.0-alpha.10').tag_name 'exact tag resolution'
+
+& {
+    function Get-Process {
+        param($Name)
+        if ($Name -contains 'Musoq.Host') { [pscustomobject]@{ Path = 'C:\Owned\Musoq.Host.exe' } }
+    }
+    Assert-Equal $true (Test-MusoqRunning 'C:\owned') 'companion detected without launcher'
+    Assert-Equal $false (Test-MusoqRunning 'C:\other') 'unrelated installation ignored'
+}
 
 Write-Host "PASS: $($script:Tests) PowerShell installer assertions"

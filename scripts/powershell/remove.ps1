@@ -71,24 +71,36 @@ function Restart-RemoverElevated {
     }
 }
 
+function Test-MusoqRunning {
+    param([string]$Path)
+
+    $paths = @((Join-Path $Path 'Musoq.exe'), (Join-Path $Path 'Musoq.Host.exe'))
+    foreach ($process in @(Get-Process -Name Musoq,Musoq.Host -ErrorAction SilentlyContinue)) {
+        if ($paths -contains $process.Path) { return $true }
+        if (!$process.Path -and !$process.HasExited) { throw "Cannot verify Musoq process $($process.Id)." }
+    }
+    return $false
+}
+
 function Stop-Musoq {
-    param([Parameter(Mandatory)][string]$InstallDirectory)
+    param([Parameter(Mandatory)][string]$Path)
 
-    $executablePath = Join-Path $InstallDirectory 'Musoq.exe'
-    if (-not (Test-Path -LiteralPath $executablePath -PathType Leaf)) { return }
-
-    Write-Host 'Stopping running Musoq instance if it exists...'
-    & $executablePath quit 2>$null
+    if (!(Test-MusoqRunning $Path)) { return }
+    $executablePath = Join-Path $Path 'Musoq.exe'
+    Write-Host 'Stopping running Musoq instance...'
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
-    do {
-        $matchingProcesses = @()
-        foreach ($process in @(Get-Process -Name Musoq -ErrorAction SilentlyContinue)) {
-            try {
-                if ($process.Path -ceq $executablePath) { $matchingProcesses += $process }
+    if (Test-Path -LiteralPath $executablePath -PathType Leaf) {
+        $request = Start-Process -FilePath $executablePath -ArgumentList 'quit' -WindowStyle Hidden -PassThru -ErrorAction Stop
+        try {
+            if (!$request.WaitForExit(20000)) {
+                $request.Kill()
+                throw 'Musoq quit timed out.'
             }
-            catch { }
         }
-        if ($matchingProcesses.Count -eq 0) { return }
+        finally { $request.Dispose() }
+    }
+    do {
+        if (!(Test-MusoqRunning $Path)) { return }
         Start-Sleep -Seconds 1
     } while ([DateTime]::UtcNow -lt $deadline)
 
