@@ -217,22 +217,9 @@ plus any legacy data at `/usr/share/Musoq`.
 sudo bash scripts/bash/remove.sh --purge
 ```
 
-## Test installer changes
+## Contributing
 
-Run the test suites that apply to the changed scripts from the repository root.
-
-```powershell
-.\tests\powershell\Installer.Tests.ps1
-.\tests\powershell\Remover.Tests.ps1
-```
-
-```bash
-bash tests/bash/installer-tests.sh
-bash tests/bash/remover-tests.sh
-```
-
-The tests use fixture data and temporary directories for release selection, integrity, and
-installation and removal checks.
+If you change an installer or removal script, follow the [installer testing guide](tests/README.md).
 
 ## License
 
