@@ -30,6 +30,15 @@ def entries(archive, linux):
         if not entry.is_dir():
             files[entry.filename] = (entry, (mode & 0o777) if linux else 0o644)
 
+    host = "Musoq.Host" if linux else "Musoq.Host.exe"
+    if "musoq.pair.json" in files or host in files:
+        required = {"musoq.pair.json", host, "Musoq.dll", "Musoq.runtimeconfig.json", "Musoq.deps.json"}
+        missing = sorted(required - files.keys())
+        if missing:
+            raise ValueError(f"Incomplete paired release: {', '.join(missing)}")
+        if linux and files[host][1] & 0o111 != 0o111:
+            raise ValueError(f"Incorrect executable permissions: {host}")
+
     if "appsettings.json" not in files:
         raise ValueError("Missing root appsettings.json")
     # Older releases ship their production settings as a separate root file.

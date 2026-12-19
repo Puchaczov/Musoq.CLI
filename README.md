@@ -58,7 +58,7 @@ if ($version) {
 
 ## Install on Linux
 
-The scripts require Bash, `curl`, `jq`, `unzip`, `pgrep`, a SHA-256 tool (`sha256sum` or `shasum`),
+The scripts require Bash, `curl`, `jq`, `unzip`, `pgrep`, `stat`, a SHA-256 tool (`sha256sum` or `shasum`),
 and CA certificates. Use `sudo` for the package, install, and removal commands. In a root shell,
 omit `sudo`.
 
@@ -142,6 +142,16 @@ Pass a topic from the list to `musoq manual show` to read it.
 The installer requires a SHA-256 digest for the exact platform asset selected from the GitHub
 release. It rejects missing, malformed, or mismatched digests. A failed download or verification
 preserves the current installation.
+
+For releases that include `Musoq.Host`, keep the entire distribution together. The
+Bash and PowerShell installers check the paired binaries against `musoq.pair.json`
+and check for the runtime configuration and dependency files. On Linux, both
+`Musoq` and `Musoq.Host` need mode `0755`. Rerunning the installer for the same
+version repairs a missing or mismatched companion even when `musoq --version` works.
+
+If the installer cannot stop an application using this installation, close it and
+retry. If rollback fails, keep the backup directory named in the error until you
+have restored the previous installation.
 
 On Linux, the installer writes to `/opt/Musoq` and creates the `musoq` and `Musoq` symlinks in
 `/usr/local/bin`. On Windows, it writes to `%ProgramFiles%\Musoq` and adds that directory to the

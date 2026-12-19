@@ -48,8 +48,15 @@ def main():
         if assets[0].get("digest") != f"sha256:{digest}":
             raise SystemExit("The downloaded ZIP does not match the GitHub Release asset digest")
         with ZipFile(zip_path) as archive:
-            if "Musoq.exe" not in archive.namelist():
+            names = set(archive.namelist())
+            if "Musoq.exe" not in names:
                 raise SystemExit("Expected Musoq.exe at the root of the release ZIP")
+            if "musoq.pair.json" in names or "Musoq.Host.exe" in names:
+                required = {"musoq.pair.json", "Musoq.Host.exe", "Musoq.dll",
+                            "Musoq.runtimeconfig.json", "Musoq.deps.json"}
+                missing = sorted(required - names)
+                if missing:
+                    raise SystemExit(f"Incomplete paired release: {', '.join(missing)}")
 
     schema_version = "1.28.0"
     base = {

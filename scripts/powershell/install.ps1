@@ -562,7 +562,7 @@ function Invoke-MusoqInstaller {
                 }
                 catch { Write-Warning "Repairing Musoq. $($_.Exception.Message)" }
             }
-            Write-Host "Switching Musoq from $installedVersion to $selectedVersion."
+            else { Write-Host "Switching Musoq from $installedVersion to $selectedVersion." }
         }
     }
 

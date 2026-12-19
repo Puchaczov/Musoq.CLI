@@ -397,7 +397,7 @@ verify_asset_digest() {
 
 check_dependencies() {
   local command
-  for command in curl jq unzip uname find readlink pgrep; do
+  for command in curl jq unzip uname find readlink pgrep stat; do
     command -v "$command" >/dev/null 2>&1 || { fail "Missing dependency: $command"; return 1; }
   done
 
@@ -434,7 +434,7 @@ set_install_modes() {
 }
 
 validate_payload() {
-  local directory="$1" version="$2" rid="$3" name actual status
+  local directory="$1" version="$2" rid="$3" name actual status mode
   local manifest="$directory/musoq.pair.json"
   [[ -f "$directory/Musoq" && -x "$directory/Musoq" ]] || { fail "Missing or non-executable Musoq."; return 1; }
   if [[ ! -e "$manifest" && ! -e "$directory/Musoq.Host" ]]; then
@@ -450,7 +450,11 @@ validate_payload() {
   for name in Musoq.Host Musoq.dll Musoq.runtimeconfig.json Musoq.deps.json; do
     [[ -s "$directory/$name" && -f "$directory/$name" ]] || { fail "Missing or empty $name."; return 1; }
   done
-  [[ -x "$directory/Musoq.Host" ]] || { fail "Musoq.Host is not executable."; return 1; }
+  # Root can execute owner-only files that will fail for ordinary users.
+  for name in Musoq Musoq.Host; do
+    mode=$(stat -c '%a' "$directory/$name" 2>/dev/null || stat -f '%Lp' "$directory/$name") || return 1
+    [[ "$mode" == 755 ]] || { fail "Expected mode 0755 for $name, found $mode."; return 1; }
+  done
   for name in Musoq Musoq.Host Musoq.dll; do
     actual=$(calculate_sha256 "$directory/$name") || return 1
     jq -e --arg name "$name" --arg hash "$actual" '.files[$name] == $hash' "$manifest" >/dev/null ||
@@ -655,16 +659,19 @@ main() {
   echo "Selected release: $release_tag (${CHANNEL:-exact} selection)"
 
   if [[ -x "$MUSOQ_EXE" ]]; then
-    installed_output=$($MUSOQ_EXE --version 2>/dev/null || true)
+    installed_output=$("$MUSOQ_EXE" --version 2>/dev/null || true)
     installed_version=$(extract_installed_version "$installed_output" || true)
     if [[ -n "$installed_version" ]]; then
       echo "Installed version: $installed_version"
-      if [[ "$installed_version" == "$selected_version" ]] &&
-         validate_payload "$INSTALL_DIR" "$selected_version" "$(platform_rid)"; then
-        echo "Musoq $selected_version is already installed."
-        return 0
+      if [[ "$installed_version" == "$selected_version" ]]; then
+        if validate_payload "$INSTALL_DIR" "$selected_version" "$(platform_rid)"; then
+          echo "Musoq $selected_version is already installed."
+          return 0
+        fi
+        echo "Repairing Musoq $selected_version."
+      else
+        echo "Switching Musoq from $installed_version to $selected_version."
       fi
-      echo "Switching Musoq from $installed_version to $selected_version."
     fi
   fi
 

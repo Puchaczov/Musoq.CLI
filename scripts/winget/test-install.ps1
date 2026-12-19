@@ -34,6 +34,8 @@ try {
         throw "Expected Musoq $Version"
     }
 
+    # A running server can satisfy a direct query without exercising the installed host.
+    & $musoq skills --help | Out-Null
     $json = & $musoq run 'SELECT 1 AS Value FROM system.dual()' --hint sql --format json
     $json | Write-Output
     $rows = ($json -join "`n") | ConvertFrom-Json -NoEnumerate

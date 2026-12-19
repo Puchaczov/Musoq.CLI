@@ -90,6 +90,16 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual(installer["NestedInstallerType"], "portable")
                 self.assertEqual(installer["Installers"][0]["InstallerSha256"], self.sha.upper())
 
+    def test_rejects_paired_release_without_host(self):
+        archive = BytesIO()
+        with ZipFile(archive, "w") as package:
+            package.writestr("Musoq.exe", b"fixture")
+            package.writestr("musoq.pair.json", b"{}")
+        self.asset = archive.getvalue()
+        self.sha = hashlib.sha256(self.asset).hexdigest()
+        with self.assertRaisesRegex(SystemExit, "Musoq.Host.exe"):
+            self.generate("0.40.5")
+
     def test_rejects_invalid_releases(self):
         for overrides in ({"draft": True}, {"prerelease": True}, {"tag_name": "0.40.2"}, {"assets": []}):
             with self.subTest(overrides=overrides), self.assertRaises(SystemExit):

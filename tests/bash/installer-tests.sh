@@ -111,6 +111,8 @@ assert_equal "755" "$(file_mode "$payload/Musoq.Host")" "companion is executable
 validate_payload "$payload" 1.0.0 linux-x64
 assert_fails "wrong version" validate_payload "$payload" 1.0.1 linux-x64
 assert_fails "wrong platform" validate_payload "$payload" 1.0.0 linux-arm64
+chmod 700 "$payload/Musoq.Host"
+assert_fails "owner-only access needs repair" validate_payload "$payload" 1.0.0 linux-x64
 chmod 644 "$payload/Musoq.Host"
 assert_fails "repair missing execute permission" validate_payload "$payload" 1.0.0 linux-x64
 set_install_modes "$payload"

@@ -133,7 +133,12 @@ purge_user_data() {
   fi
 }
 
+managed_symlink_paths() {
+  printf '%s\n' /usr/local/bin/Musoq /usr/local/bin/musoq
+}
+
 remove_installation() {
+  local link
   if [[ -e "$INSTALL_DIR" || -L "$INSTALL_DIR" ]]; then
     stop_musoq || return 1
     rm -rf -- "$INSTALL_DIR" || return 1
@@ -142,8 +147,9 @@ remove_installation() {
     echo "Installation directory $INSTALL_DIR does not exist."
   fi
 
-  remove_managed_symlink /usr/local/bin/Musoq || return 1
-  remove_managed_symlink /usr/local/bin/musoq || return 1
+  while IFS= read -r link; do
+    remove_managed_symlink "$link" || return 1
+  done < <(managed_symlink_paths)
   remove_legacy_profile || return 1
 }
 
