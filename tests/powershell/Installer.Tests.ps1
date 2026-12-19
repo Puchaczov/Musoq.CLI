@@ -63,7 +63,27 @@ try {
     $installDirectory = Join-Path $transactionParent 'Musoq'
     $preparedDirectory = Join-Path $transactionParent 'prepared-success'
     New-Item -Path $installDirectory, $preparedDirectory -ItemType Directory -ErrorAction Stop | Out-Null
-    [IO.File]::WriteAllText((Join-Path $installDirectory 'Musoq.exe'), 'old')
+    $launcher = Join-Path $installDirectory 'Musoq.exe'
+    [IO.File]::WriteAllText($launcher, 'legacy')
+    Assert-MusoqPayload $installDirectory '0.40.5'
+    [IO.File]::WriteAllText($launcher, 'musoq-pair-v1')
+    Assert-Throws { Assert-MusoqPayload $installDirectory '1.0.0' } 'missing pair metadata'
+    $files = @{}
+    foreach ($name in 'Musoq.Host.exe','Musoq.dll','Musoq.runtimeconfig.json','Musoq.deps.json') {
+        [IO.File]::WriteAllText((Join-Path $installDirectory $name), $name)
+    }
+    foreach ($name in 'Musoq.exe','Musoq.Host.exe','Musoq.dll') {
+        $files[$name] = (Get-FileHash -LiteralPath (Join-Path $installDirectory $name)).Hash.ToLowerInvariant()
+    }
+    @{format=1;version='1.0.0';rid='win-x64';files=$files} | ConvertTo-Json |
+        Set-Content -LiteralPath (Join-Path $installDirectory 'musoq.pair.json') -Encoding UTF8
+    Assert-MusoqPayload $installDirectory '1.0.0'
+    Assert-Throws { Assert-MusoqPayload $installDirectory '1.0.1' } 'wrong version'
+    [IO.File]::WriteAllText((Join-Path $installDirectory 'Musoq.dll'), 'mixed')
+    Assert-Throws { Assert-MusoqPayload $installDirectory '1.0.0' } 'mixed companion'
+    Remove-Item -LiteralPath (Join-Path $installDirectory 'Musoq.Host.exe')
+    Assert-Throws { Assert-MusoqPayload $installDirectory '1.0.0' } 'missing companion'
+    [IO.File]::WriteAllText($launcher, 'old')
     [IO.File]::WriteAllText((Join-Path $preparedDirectory 'Musoq.exe'), 'new')
     Invoke-InstallDirectoryTransaction -PreparedDirectory $preparedDirectory -InstallDirectory $installDirectory
     Assert-Equal 'new' ([IO.File]::ReadAllText((Join-Path $installDirectory 'Musoq.exe'))) 'prepared directory replaces existing install'

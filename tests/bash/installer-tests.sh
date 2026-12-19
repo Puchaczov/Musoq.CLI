@@ -96,6 +96,29 @@ assert_equal "755" "$(file_mode "$staging_directory/payload")" "install director
 assert_equal "755" "$(file_mode "$staging_directory/payload/Musoq")" "executable mode is preserved"
 assert_equal "644" "$(file_mode "$staging_directory/payload/DataSources/asset.txt")" "data files are not world writable"
 
+payload="$staging_directory/payload"
+validate_payload "$payload" 0.40.5 linux-x64
+printf 'musoq-pair-v1' > "$payload/Musoq"
+assert_fails "missing pair metadata" validate_payload "$payload" 1.0.0 linux-x64
+for name in Musoq.Host Musoq.dll Musoq.runtimeconfig.json Musoq.deps.json; do
+  echo "$name" > "$payload/$name"
+done
+jq -n --arg cli "$(calculate_sha256 "$payload/Musoq")" --arg host "$(calculate_sha256 "$payload/Musoq.Host")" \
+  --arg dll "$(calculate_sha256 "$payload/Musoq.dll")" \
+  '{format:1,version:"1.0.0",rid:"linux-x64",files:{Musoq:$cli,"Musoq.Host":$host,"Musoq.dll":$dll}}' > "$payload/musoq.pair.json"
+set_install_modes "$payload"
+assert_equal "755" "$(file_mode "$payload/Musoq.Host")" "companion is executable"
+validate_payload "$payload" 1.0.0 linux-x64
+assert_fails "wrong version" validate_payload "$payload" 1.0.1 linux-x64
+assert_fails "wrong platform" validate_payload "$payload" 1.0.0 linux-arm64
+chmod 644 "$payload/Musoq.Host"
+assert_fails "repair missing execute permission" validate_payload "$payload" 1.0.0 linux-x64
+set_install_modes "$payload"
+echo damaged > "$payload/Musoq.dll"
+assert_fails "mixed companion" validate_payload "$payload" 1.0.0 linux-x64
+rm "$payload/Musoq.Host"
+assert_fails "missing host" validate_payload "$payload" 1.0.0 linux-x64
+
 managed_symlink_paths() { printf '%s\n' "$test_root/bin/Musoq" "$test_root/bin/musoq"; }
 mkdir -p "$test_root/bin" "$test_root/install"
 MUSOQ_EXE="$test_root/install/Musoq"

@@ -429,7 +429,40 @@ set_install_modes() {
   local directory="$1"
   find "$directory" -type d -exec chmod 755 {} + || return 1
   find "$directory" -type f -exec chmod 644 {} + || return 1
-  chmod 755 "$directory/Musoq"
+  chmod 755 "$directory/Musoq" || return 1
+  if [[ -f "$directory/Musoq.Host" ]]; then chmod 755 "$directory/Musoq.Host"; fi
+}
+
+validate_payload() {
+  local directory="$1" version="$2" rid="$3" name actual status
+  local manifest="$directory/musoq.pair.json"
+  [[ -f "$directory/Musoq" && -x "$directory/Musoq" ]] || { fail "Missing or non-executable Musoq."; return 1; }
+  if [[ ! -e "$manifest" && ! -e "$directory/Musoq.Host" ]]; then
+    status=0
+    grep -aqF 'musoq-pair-v1' "$directory/Musoq" || status=$?
+    if [[ $status == 1 ]]; then return 0; fi
+  fi
+  [[ -f "$manifest" ]] || { fail "Missing musoq.pair.json."; return 1; }
+  jq -e --arg version "$version" --arg rid "$rid" '
+    .format == 1 and .version == $version and .rid == $rid and
+    (.files | keys) == ["Musoq","Musoq.Host","Musoq.dll"]
+  ' "$manifest" >/dev/null || { fail "Missing or invalid musoq.pair.json for $version ($rid)."; return 1; }
+  for name in Musoq.Host Musoq.dll Musoq.runtimeconfig.json Musoq.deps.json; do
+    [[ -s "$directory/$name" && -f "$directory/$name" ]] || { fail "Missing or empty $name."; return 1; }
+  done
+  [[ -x "$directory/Musoq.Host" ]] || { fail "Musoq.Host is not executable."; return 1; }
+  for name in Musoq Musoq.Host Musoq.dll; do
+    actual=$(calculate_sha256 "$directory/$name") || return 1
+    jq -e --arg name "$name" --arg hash "$actual" '.files[$name] == $hash' "$manifest" >/dev/null ||
+      { fail "SHA-256 mismatch for $name."; return 1; }
+  done
+}
+
+platform_rid() {
+  case "$(get_os)" in
+    alpine) echo "linux-musl-$(get_arch)" ;;
+    *) echo "$(get_os)-$(get_arch)" ;;
+  esac
 }
 
 set_install_ownership() {
@@ -572,6 +605,7 @@ install_release() (
 
   set_install_ownership "$temp_extract_dir" || return 1
   set_install_modes "$temp_extract_dir" || return 1
+  validate_payload "$temp_extract_dir" "$(normalize_semver "$release_tag")" "$(platform_rid)" || return 1
   stop_musoq || return 1
   replace_installation "$temp_extract_dir" || {
     fail "Installation replacement failed; the previous installation was restored."
@@ -608,7 +642,8 @@ main() {
     installed_version=$(extract_installed_version "$installed_output" || true)
     if [[ -n "$installed_version" ]]; then
       echo "Installed version: $installed_version"
-      if [[ "$installed_version" == "$selected_version" ]]; then
+      if [[ "$installed_version" == "$selected_version" ]] &&
+         validate_payload "$INSTALL_DIR" "$selected_version" "$(platform_rid)"; then
         echo "Musoq $selected_version is already installed."
         return 0
       fi

@@ -436,6 +436,39 @@ function Invoke-InstallDirectoryTransaction {
     }
 }
 
+function Assert-MusoqPayload {
+    param([string]$Directory, [string]$ExpectedVersion)
+
+    $launcher = Join-Path $Directory 'Musoq.exe'
+    $manifest = Join-Path $Directory 'musoq.pair.json'
+    if (!(Test-Path -LiteralPath $launcher -PathType Leaf)) { Throw-InstallerError 'Missing Musoq.exe.' }
+    if (!(Test-Path -LiteralPath $manifest)) {
+        if ((Test-Path -LiteralPath (Join-Path $Directory 'Musoq.Host.exe')) -or
+            [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($launcher)).Contains('musoq-pair-v1')) {
+            Throw-InstallerError 'Missing musoq.pair.json.'
+        }
+        return
+    }
+
+    $pair = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    if ($pair.format -ne 1 -or $pair.version -cne $ExpectedVersion -or $pair.rid -cne 'win-x64' -or
+        @($pair.files.PSObject.Properties).Count -ne 3) {
+        Throw-InstallerError "Invalid musoq.pair.json for $ExpectedVersion (win-x64)."
+    }
+    foreach ($name in 'Musoq.Host.exe', 'Musoq.dll', 'Musoq.runtimeconfig.json', 'Musoq.deps.json') {
+        $path = Join-Path $Directory $name
+        if (!(Test-Path -LiteralPath $path -PathType Leaf) -or !(Get-Item -LiteralPath $path).Length) {
+            Throw-InstallerError "Missing or empty $name."
+        }
+    }
+    foreach ($name in 'Musoq.exe', 'Musoq.Host.exe', 'Musoq.dll') {
+        $hash = (Get-FileHash -LiteralPath (Join-Path $Directory $name) -Algorithm SHA256 -ErrorAction Stop).Hash
+        if ($pair.files.PSObject.Properties.Name -cnotcontains $name -or $pair.files.$name -cne $hash.ToLowerInvariant()) {
+            Throw-InstallerError "SHA-256 mismatch for $name."
+        }
+    }
+}
+
 function Install-MusoqRelease {
     param([Parameter(Mandatory)]$Release)
 
@@ -459,6 +492,7 @@ function Install-MusoqRelease {
             Throw-InstallerError 'Archive does not contain Musoq.exe.'
         }
 
+        Assert-MusoqPayload $extractDirectory (ConvertTo-NormalizedSemVer $Release.tag_name)
         Stop-Musoq $installDirectory
         $pathState = Get-MachinePathState $installDirectory
         Invoke-InstallDirectoryTransaction -PreparedDirectory $extractDirectory -InstallDirectory $installDirectory -PostInstallAction {
@@ -500,13 +534,18 @@ function Invoke-MusoqInstaller {
 
     $installedExecutable = Join-Path (Join-Path $env:ProgramFiles 'Musoq') 'Musoq.exe'
     if (Test-Path $installedExecutable) {
-        $output = (& $installedExecutable --version 2>&1 | Out-String)
+        try { $output = (& $installedExecutable --version 2>&1 | Out-String) }
+        catch { $output = $null }
         $installedVersion = Get-VersionFromOutput $output
         if ($installedVersion) {
             Write-Host "Installed version: $installedVersion"
             if ($installedVersion -ceq $selectedVersion) {
-                Write-Host "Musoq $selectedVersion is already installed."
-                return
+                try {
+                    Assert-MusoqPayload (Split-Path -Parent $installedExecutable) $selectedVersion
+                    Write-Host "Musoq $selectedVersion is already installed."
+                    return
+                }
+                catch { Write-Warning "Repairing Musoq. $($_.Exception.Message)" }
             }
             Write-Host "Switching Musoq from $installedVersion to $selectedVersion."
         }
