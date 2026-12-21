@@ -68,8 +68,11 @@ fi
 
 if [[ "$(uname -s)" == Linux ]]; then
   mkdir -p "$test_root/process"
-  cp "$(command -v sleep)" "$test_root/process/Musoq.Host"
-  "$test_root/process/Musoq.Host" 10 &
+  # Multicall versions of sleep reject a renamed executable. Keep the copied
+  # Bash process alive on a private FIFO without spawning another child.
+  cp "$BASH" "$test_root/process/Musoq.Host"
+  mkfifo "$test_root/process/hold"
+  "$test_root/process/Musoq.Host" -c 'read -r -t 10' <>"$test_root/process/hold" &
   child=$!
   MUSOQ_EXE="$test_root/other/Musoq"
   if musoq_is_running; then kill "$child"; exit 1; fi
